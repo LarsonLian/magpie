@@ -3583,6 +3583,10 @@ From mingyangtech666's branch; covered by
 `TestHeldSearchRoundsAnswerFromWhatWasFound` in
 [`search_held_test.go`](../../internal/gateway/search_held_test.go).
 
+The shared [SSE reader](../../internal/gateway/sse.go) treats CR, LF and
+CRLF as line endings. A comment ending in CR leaves the next data field
+intact, even when a tool call follows the comment immediately (#10520).
+
 While a provider asked by `searchReply` is queued or thinking, sending only
 keepalives or `response.in_progress`, `askTranslated` reads it with
 `readSSEAlive` and hands on a `KAlive` event after `keepaliveGap` with
