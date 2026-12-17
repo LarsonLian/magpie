@@ -30,6 +30,7 @@ func readSSEAlive(r io.Reader, fn func(event, data string) error, alive func()) 
 	held := readSSELines.Get().(*[]byte)
 	defer readSSELines.Put(held)
 	sc := bufio.NewScanner(r)
+	sc.Split(splitSSELines())
 	sc.Buffer((*held)[:0], 32<<20)
 	var event string
 	var named []string // the stream's event names, each made a string once
@@ -72,6 +73,31 @@ func readSSEAlive(r io.Reader, fn func(event, data string) error, alive func()) 
 		return err
 	}
 	return sc.Err()
+}
+
+// SSE lines end at CR, LF or CRLF (HTML §9.2.5). Deliver a CR immediately,
+// even if the sender pauses there. A following LF belongs to that same
+// ending, including when it arrives in the next read.
+func splitSSELines() bufio.SplitFunc {
+	var afterCR bool
+	return func(data []byte, atEOF bool) (int, []byte, error) {
+		start := 0
+		if afterCR && len(data) > 0 {
+			afterCR = false
+			if data[0] == '\n' {
+				start = 1
+			}
+		}
+		if i := bytes.IndexAny(data[start:], "\r\n"); i >= 0 {
+			end := start + i
+			afterCR = data[end] == '\r'
+			return end + 1, data[start:end], nil
+		}
+		if atEOF && len(data) > start {
+			return len(data), data[start:], nil
+		}
+		return start, nil, nil
+	}
 }
 
 // eventName is v as a string, the one named has if it has it: a stream
